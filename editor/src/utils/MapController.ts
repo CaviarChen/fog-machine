@@ -238,6 +238,10 @@ export class MapController {
     this.updateFogMap(newMap, "all");
   }
 
+  mergeFogMap(newMap: fogMap.FogMap): void {
+    this.updateFogMap(fogMap.FogMap.merge([this.fogMap, newMap]), "all");
+  }
+
   undo(): void {
     this.historyManager.undo(this.applyFogMapUpdate.bind(this));
   }
