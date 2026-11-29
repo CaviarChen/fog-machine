@@ -2,7 +2,7 @@ import { parseTrackFile, trackFilesToFogMap } from "../utils/TrackFile";
 import { FogMap } from "../utils/FogMap";
 import { MapController } from "../utils/MapController";
 
-jest.mock("mapbox-gl", () => ({
+jest.mock("maplibre-gl", () => ({
   __esModule: true,
   default: {
     LngLat: class {},

@@ -1,6 +1,7 @@
 import { Bbox } from "./CommonTypes";
 import * as FogMap from "./FogMap";
-import mapboxgl from "mapbox-gl";
+import mapboxgl from "maplibre-gl";
+import type { CanvasSource, Map as MaplibreMap } from "maplibre-gl";
 import { LRUCache } from "lru-cache";
 
 const DEBUG = false;
@@ -311,7 +312,7 @@ class Internal {
 }
 
 export class MapRenderer {
-  private mapboxMap: mapboxgl.Map;
+  private mapboxMap: MaplibreMap;
   private getCurrentFogMap: () => FogMap.FogMap;
   private getCurrentOpacity: () => number;
   private mainCanvas: HTMLCanvasElement;
@@ -326,7 +327,7 @@ export class MapRenderer {
   >;
 
   constructor(
-    mapboxMap: mapboxgl.Map,
+    mapboxMap: MaplibreMap,
     zoomOffset: number,
     getCurrentFogMap: () => FogMap.FogMap,
     getCurrentOpacity: () => number
@@ -367,20 +368,26 @@ export class MapRenderer {
   }
 
   private maybeAddLayer() {
-    if (this.mapboxMap.getLayer(MAPBOX_MAIN_CANVAS_LAYER) == undefined) {
-      this.mapboxMap.addSource("main-canvas-source", {
-        type: "canvas",
-        canvas: this.mainCanvas,
-        // NOTE: We turn off `animate` and trigger redraw manually for performance reason anyway,
-        //  but be aware there is a related bug: https://github.com/mapbox/mapbox-gl-draw/issues/639
-        animate: false,
-        coordinates: [
-          [0, 0],
-          [0, 0],
-          [0, 0],
-          [0, 0],
-        ],
-      });
+    if (this.mapboxMap.getLayer(MAPBOX_MAIN_CANVAS_LAYER) != undefined) {
+      return;
+    }
+
+    try {
+      if (this.mapboxMap.getSource("main-canvas-source") == undefined) {
+        this.mapboxMap.addSource("main-canvas-source", {
+          type: "canvas",
+          canvas: this.mainCanvas,
+          // NOTE: We turn off `animate` and trigger redraw manually for performance reason anyway,
+          //  but be aware there is a related bug: https://github.com/mapbox/mapbox-gl-draw/issues/639
+          animate: false,
+          coordinates: [
+            [-180, 85.051129],
+            [180, 85.051129],
+            [180, -85.051129],
+            [-180, -85.051129],
+          ],
+        } as never);
+      }
       this.mapboxMap.addLayer({
         id: MAPBOX_MAIN_CANVAS_LAYER,
         source: "main-canvas-source",
@@ -391,6 +398,11 @@ export class MapRenderer {
       });
       this.currentZoom = -1;
       this.maybeRenderOnce();
+    } catch (error) {
+      console.warn(
+        "Deferring Fog of World overlay until map style is ready.",
+        error
+      );
     }
   }
 
@@ -429,7 +441,7 @@ export class MapRenderer {
 
       const mainCanvasSource = this.mapboxMap.getSource(
         "main-canvas-source"
-      ) as mapboxgl.CanvasSource | undefined;
+      ) as CanvasSource | undefined;
       mainCanvasSource?.setCoordinates([
         tileBounds.getNorthWest().toArray(),
         tileBounds.getNorthEast().toArray(),
@@ -489,7 +501,7 @@ export class MapRenderer {
     }
 
     const mainCanvasSource = this.mapboxMap.getSource("main-canvas-source") as
-      | mapboxgl.CanvasSource
+      | CanvasSource
       | undefined;
     mainCanvasSource?.play();
     mainCanvasSource?.pause();
