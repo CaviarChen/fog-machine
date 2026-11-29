@@ -166,7 +166,7 @@ function App(): JSX.Element {
   return (
     <>
       <GithubCorner />
-      <div className={loaded ? "" : "invisible"}>
+      <div>
         <Map
           note="THIS SHOULDN'T BE UNMOUNTED"
           initialized={(mapController) => {

@@ -1,4 +1,4 @@
-import { readFileAsync } from "./Utils";
+import { readFileAsync, readFileTextAsync } from "./Utils";
 import { MapController } from "./utils/MapController";
 import { useDropzone } from "react-dropzone";
 import { useTranslation } from "react-i18next";
@@ -6,6 +6,11 @@ import { FogMap } from "./utils/FogMap";
 import { importFowSyncZip } from "./utils/FowSyncArchive";
 import { importFwss } from "./utils/FwssArchive";
 import DialogFrame from "./DialogFrame";
+import {
+  parseTrackFile,
+  trackFilesToFogMap,
+  type TrackFileInput,
+} from "./utils/TrackFile";
 
 type Props = {
   mapController: MapController;
@@ -27,11 +32,6 @@ export default function MyModal(props: Props): JSX.Element {
   async function importFiles(files: File[]) {
     const mapController = props.mapController;
     closeModal();
-    if (mapController.fogMap !== FogMap.empty) {
-      // we need this because we do not support overriding in `mapController.addFoGFile`
-      msgboxShow("error", "error-already-imported");
-      return;
-    }
 
     console.log(files);
     // TODO: error handling
@@ -39,7 +39,30 @@ export default function MyModal(props: Props): JSX.Element {
     // TODO: improve file checking
     let done = false;
     files.forEach((file) => console.log(getFileExtension(file.name)));
-    if (files.every((file) => getFileExtension(file.name) === "")) {
+    if (
+      files.length > 0 &&
+      files.every((file) =>
+        ["gpx", "kml"].includes(getFileExtension(file.name))
+      )
+    ) {
+      try {
+        const trackFiles: TrackFileInput[] = [];
+        for (const file of files) {
+          const text = await readFileTextAsync(file);
+          trackFiles.push(parseTrackFile(file.name, text));
+        }
+        mapController.mergeFogMap(trackFilesToFogMap(trackFiles));
+        done = true;
+      } catch (error) {
+        console.log(error);
+        msgboxShow("error", "error-invalid-format");
+        return;
+      }
+    } else if (mapController.fogMap !== FogMap.empty) {
+      // we need this because we do not support overriding in `mapController.addFoGFile`
+      msgboxShow("error", "error-already-imported");
+      return;
+    } else if (files.every((file) => getFileExtension(file.name) === "")) {
       const tileFiles = await Promise.all(
         files.map(async (file) => {
           const data = await readFileAsync(file);

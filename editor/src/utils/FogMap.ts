@@ -57,6 +57,41 @@ export class FogMap {
     return new FogMap(mutableTiles);
   }
 
+  static merge(maps: readonly FogMap[]): FogMap {
+    if (maps.length === 0) {
+      return FogMap.empty;
+    }
+
+    let mutableTiles: { [key: XYKey]: Tile } | null = null;
+    maps.forEach((map) => {
+      Object.entries(map.tiles).forEach(([key, tile]) => {
+        const currentTile = mutableTiles
+          ? mutableTiles[key]
+          : maps[0].tiles[key];
+        if (!currentTile) {
+          if (!mutableTiles) {
+            mutableTiles = { ...maps[0].tiles };
+          }
+          mutableTiles[key] = tile;
+        } else if (currentTile !== tile) {
+          const mergedTile = currentTile.merge(tile);
+          if (mergedTile !== currentTile) {
+            if (!mutableTiles) {
+              mutableTiles = { ...maps[0].tiles };
+            }
+            mutableTiles[key] = mergedTile;
+          }
+        }
+      });
+    });
+
+    if (!mutableTiles) {
+      return maps[0];
+    }
+
+    return new FogMap(mutableTiles);
+  }
+
   static LngLatToGlobalXY(lng: number, lat: number): number[] {
     const x = ((lng + 180) / 360) * 512;
     const y =

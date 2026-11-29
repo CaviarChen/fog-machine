@@ -1,5 +1,12 @@
 // TODO: consider reactify this?
-import mapboxgl from "mapbox-gl";
+import mapboxgl from "maplibre-gl";
+import type {
+  GeoJSONSource,
+  LngLat,
+  Map as MaplibreMap,
+  MapMouseEvent,
+  StyleSpecification,
+} from "maplibre-gl";
 import * as fogMap from "./FogMap";
 import { HistoryManager } from "./HistoryManager";
 import { MapDraw } from "./MapDraw";
@@ -10,6 +17,62 @@ type MapStyle = "standard" | "satellite" | "hybrid" | "none";
 type MapProjection = "globe" | "mercator";
 type FogConcentration = "low" | "medium" | "high";
 
+const BLANK_MAP_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: "background",
+      type: "background",
+      paint: {
+        "background-color": "#f8fafc",
+      },
+    },
+  ],
+};
+
+const ESRI_STREET_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    esri: {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Tiles © Esri",
+    },
+  },
+  layers: [
+    {
+      id: "esri-street",
+      type: "raster",
+      source: "esri",
+    },
+  ],
+};
+
+const ESRI_SATELLITE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    esri: {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Tiles © Esri",
+    },
+  },
+  layers: [
+    {
+      id: "esri",
+      type: "raster",
+      source: "esri",
+    },
+  ],
+};
+
 export enum ControlMode {
   View,
   Eraser,
@@ -19,13 +82,13 @@ export enum ControlMode {
 
 export class MapController {
   private static instance: MapController | null = null;
-  private map: mapboxgl.Map | null;
+  private map: MaplibreMap | null;
   private mapRenderer: MapRenderer | null;
   public fogMap: fogMap.FogMap;
   public historyManager: HistoryManager;
   private controlMode: ControlMode;
-  private eraserArea: [mapboxgl.LngLat, mapboxgl.GeoJSONSource] | null;
-  private scribbleLastPos: mapboxgl.LngLat | null;
+  private eraserArea: [LngLat, GeoJSONSource] | null;
+  private scribbleLastPos: LngLat | null;
   private scribbleStrokeBbox: Bbox | null;
   private mapDraw: MapDraw | null;
   private onChangeCallback: { [key: string]: () => void };
@@ -79,13 +142,13 @@ export class MapController {
     });
   }
 
-  mapboxStyleURL(): string {
-    if (this.mapStyle == "standard" || this.mapStyle == "none") {
-      return "mapbox://styles/mapbox/streets-v11";
-    } else if (this.mapStyle == "satellite") {
-      return "mapbox://styles/mapbox/satellite-v9";
+  mapboxStyleURL(): StyleSpecification {
+    if (this.mapStyle == "satellite" || this.mapStyle == "hybrid") {
+      return ESRI_SATELLITE_STYLE;
+    } else if (this.mapStyle == "none") {
+      return BLANK_MAP_STYLE;
     } else {
-      return "mapbox://styles/mapbox/satellite-streets-v11";
+      return ESRI_STREET_STYLE;
     }
   }
 
@@ -119,7 +182,11 @@ export class MapController {
   setMapProjection(projection: MapProjection): void {
     if (projection != this.mapProjection) {
       this.mapProjection = projection;
-      this.map?.setProjection(projection);
+      (
+        this.map as
+          | (MaplibreMap & { setProjection?: (projection: string) => void })
+          | null
+      )?.setProjection?.(projection);
       this.mapRenderer?.maybeRenderOnce();
     }
   }
@@ -146,14 +213,14 @@ export class MapController {
     });
   }
 
-  registerMap(map: mapboxgl.Map, resolvedLanguage: string): void {
+  registerMap(map: MaplibreMap, resolvedLanguage: string): void {
     this.map = map;
     this.map.on("mousedown", this.handleMouseClick.bind(this));
     this.map.on("mouseup", this.handleMouseRelease.bind(this));
     this.map.on("mousemove", this.handleMouseMove.bind(this));
     map.on("styledata", () => {
       // Set the default atmosphere style for globe mode
-      map.setFog({});
+      (map as MaplibreMap & { setFog?: (fog: object) => void }).setFog?.({});
       this.setMapboxLanguage();
     });
     this.setControlMode(this.controlMode);
@@ -194,7 +261,7 @@ export class MapController {
     }
   }
 
-  unregisterMap(_map: mapboxgl.Map): void {
+  unregisterMap(_map: MaplibreMap): void {
     // TODO
   }
 
@@ -238,6 +305,10 @@ export class MapController {
     this.updateFogMap(newMap, "all");
   }
 
+  mergeFogMap(newMap: fogMap.FogMap): void {
+    this.updateFogMap(fogMap.FogMap.merge([this.fogMap, newMap]), "all");
+  }
+
   undo(): void {
     this.historyManager.undo(this.applyFogMapUpdate.bind(this));
   }
@@ -246,7 +317,7 @@ export class MapController {
     this.historyManager.redo(this.applyFogMapUpdate.bind(this));
   }
 
-  handleMouseClick(e: mapboxgl.MapMouseEvent): void {
+  handleMouseClick(e: MapMouseEvent): void {
     if (this.controlMode === ControlMode.Eraser) {
       console.log(
         `A click event has occurred on a visible portion of the poi-label layer at ${e.lngLat}`
@@ -288,7 +359,7 @@ export class MapController {
 
         const eraserSource = this.map?.getSource(
           "eraser"
-        ) as mapboxgl.GeoJSONSource | null;
+        ) as GeoJSONSource | null;
         if (eraserSource) {
           const startPoint = new mapboxgl.LngLat(e.lngLat.lng, e.lngLat.lat);
           this.eraserArea = [startPoint, eraserSource];
@@ -306,7 +377,7 @@ export class MapController {
     }
   }
 
-  handleMouseMove(e: mapboxgl.MapMouseEvent): void {
+  handleMouseMove(e: MapMouseEvent): void {
     if (this.controlMode === ControlMode.Eraser && this.eraserArea) {
       const [startPoint, eraserSource] = this.eraserArea;
       const west = Math.min(e.lngLat.lng, startPoint.lng);
@@ -365,7 +436,7 @@ export class MapController {
     }
   }
 
-  handleMouseRelease(e: mapboxgl.MapMouseEvent): void {
+  handleMouseRelease(e: MapMouseEvent): void {
     if (this.controlMode === ControlMode.Eraser && this.eraserArea) {
       const startPoint = this.eraserArea[0];
       const west = Math.min(e.lngLat.lng, startPoint.lng);

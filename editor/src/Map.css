@@ -1,8 +1,10 @@
-.mapboxgl-ctrl-bottom-right {
+.mapboxgl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-right {
   z-index: 15;
 }
 
-.mapboxgl-ctrl-bottom-left {
+.mapboxgl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-left {
   z-index: 15;
 }
 
