@@ -1,6 +1,7 @@
 import pako from "pako";
 import { Md5 } from "ts-md5";
 import { Bbox } from "./CommonTypes";
+import { DEBUG } from "./Debug";
 
 const FILENAME_MASK1 = "olhwjsktri";
 const FILENAME_MASK2 = "eizxdwknmo";
@@ -108,6 +109,30 @@ export class Tile {
     return new Tile(filename, id, x, y, blocks);
   }
 
+  merge(other: Tile): Tile {
+    if (this.x !== other.x || this.y !== other.y) {
+      throw new Error("Cannot merge tiles with different coordinates.");
+    }
+
+    let mutableBlocks: { [key: XYKey]: Block } | null = null;
+    Object.entries(other.blocks).forEach(([key, otherBlock]) => {
+      const block = this.blocks[key];
+      const newBlock = block ? block.merge(otherBlock) : otherBlock;
+      if (newBlock !== block) {
+        if (!mutableBlocks) {
+          mutableBlocks = { ...this.blocks };
+        }
+        mutableBlocks[key] = newBlock;
+      }
+    });
+
+    if (!mutableBlocks) {
+      return this;
+    }
+
+    return new Tile(this.filename, this.id, this.x, this.y, mutableBlocks);
+  }
+
   dump(): Uint8Array {
     const header = new Uint8Array(TILE_HEADER_SIZE);
     const headerView = new DataView(header.buffer, 0, TILE_HEADER_SIZE);
@@ -197,9 +222,11 @@ export class Tile {
           block = Block.create(blockX, blockY, null);
         }
         if (block) {
-          console.log(
-            `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
-          );
+          if (DEBUG) {
+            console.log(
+              `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
+            );
+          }
           let newBlock;
           [newBlock, x, y, p] = block.addLine(
             x - (blockX << BITMAP_WIDTH_OFFSET),
@@ -245,9 +272,11 @@ export class Tile {
           block = Block.create(blockX, blockY, null);
         }
         if (block) {
-          console.log(
-            `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
-          );
+          if (DEBUG) {
+            console.log(
+              `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
+            );
+          }
           let newBlock;
           [newBlock, x, y, p] = block.addLine(
             x - (blockX << BITMAP_WIDTH_OFFSET),
@@ -281,7 +310,9 @@ export class Tile {
       if (Object.entries(mutableBlocks).length === 0) {
         return [null, x, y, p];
       } else {
-        console.log("return updated tile");
+        if (DEBUG) {
+          console.log("return updated tile");
+        }
         Object.freeze(mutableBlocks);
         return [
           new Tile(this.filename, this.id, this.x, this.y, mutableBlocks),
@@ -376,6 +407,23 @@ export class Block {
       // FIXME: correct the extraData
       return new Block(x, y, bitmap, extraData);
     }
+  }
+
+  merge(other: Block): Block {
+    if (this.x !== other.x || this.y !== other.y) {
+      throw new Error("Cannot merge blocks with different coordinates.");
+    }
+
+    const mutableBitmap = new Uint8Array(this.bitmap);
+    for (let i = 0; i < mutableBitmap.byteLength; i++) {
+      mutableBitmap[i] = mutableBitmap[i] | other.bitmap[i];
+    }
+
+    if (Block.bitmapEqual(mutableBitmap, this.bitmap)) {
+      return this;
+    }
+
+    return new Block(this.x, this.y, mutableBitmap, this.extraData);
   }
 
   check(): boolean {
@@ -479,7 +527,9 @@ export class Block {
     quadrants13: boolean
   ): [Block, number, number, number] {
     const mutableBitmap = new Uint8Array(this.bitmap);
-    console.log(`subblock draw: x:${x}, y:${y}, e:${e}`);
+    if (DEBUG) {
+      console.log(`subblock draw: x:${x}, y:${y}, e:${e}`);
+    }
     // Draw the first pixel
     Block.setPoint(mutableBitmap, x, y, true);
     if (xaxis) {

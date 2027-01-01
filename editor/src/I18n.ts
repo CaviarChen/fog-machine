@@ -35,7 +35,7 @@ i18n
           "error-invalid-format": "Invalid format.",
           "error-failed-to-load-snapshot": "Failed to load snapshot.",
           "import-dialog-description":
-            'All your data will be handled locally.\n\nAccept data format:\n- The "Sync" folder.\n- Files in the "Sync" folder.\n- A zip archive contains the "Sync" folder.\n- *.fwss file.\n\n',
+            'All your data will be handled locally.\n\nAccept data format:\n- The "Sync" folder.\n- Files in the "Sync" folder.\n- A zip archive contains the "Sync" folder.\n- *.fwss file.\n- *.gpx / *.kml files.\n\n',
           "export-dialog-description":
             "All your data will be handled locally.\n\nSelect export format:",
           "import-dialog-drag-and-drop":
@@ -85,7 +85,7 @@ i18n
           "error-invalid-format": "无效文件格式。",
           "error-failed-to-load-snapshot": "载入快照失败。",
           "import-dialog-description":
-            '你的数据将完全在本地处理。\n\n接受的数据格式:\n- "Sync" 文件夹\n- "Sync" 文件夹中的全部文件\n- 包含 "Sync" 文件夹的 zip 压缩包\n- *.fwss 文件\n\n',
+            '你的数据将完全在本地处理。\n\n接受的数据格式:\n- "Sync" 文件夹\n- "Sync" 文件夹中的全部文件\n- 包含 "Sync" 文件夹的 zip 压缩包\n- *.fwss 文件\n- *.gpx / *.kml 文件\n\n',
           "export-dialog-description":
             "你的数据将完全在本地处理。\n\n选择导出格式:",
           "import-dialog-drag-and-drop": "拖入 [世界迷雾] 同步数据",
