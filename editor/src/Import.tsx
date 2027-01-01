@@ -8,8 +8,8 @@ import { importFwss } from "./utils/FwssArchive";
 import DialogFrame from "./DialogFrame";
 import {
   parseTrackFile,
-  trackFilesToFogMap,
-  type TrackFileInput,
+  tracksToFogMap,
+  type TrackLine,
 } from "./utils/TrackFile";
 
 type Props = {
@@ -33,57 +33,66 @@ export default function MyModal(props: Props): JSX.Element {
     const mapController = props.mapController;
     closeModal();
 
+    if (files.length === 0) {
+      return;
+    }
+
     console.log(files);
     // TODO: error handling
     // TODO: progress bar
     // TODO: improve file checking
     let done = false;
     files.forEach((file) => console.log(getFileExtension(file.name)));
-    if (
-      files.length > 0 &&
-      files.every((file) =>
-        ["gpx", "kml"].includes(getFileExtension(file.name))
-      )
-    ) {
+
+    const isTrackImport = files.every((file) =>
+      ["gpx", "kml"].includes(getFileExtension(file.name))
+    );
+    const isTileFiles = files.every(
+      (file) => getFileExtension(file.name) === ""
+    );
+    const isZip =
+      files.length === 1 && getFileExtension(files[0].name) === "zip";
+    const isFwss =
+      files.length === 1 && getFileExtension(files[0].name) === "fwss";
+
+    if (isTrackImport) {
       try {
-        const trackFiles: TrackFileInput[] = [];
+        const tracks: TrackLine[] = [];
         for (const file of files) {
           const text = await readFileTextAsync(file);
-          trackFiles.push(parseTrackFile(file.name, text));
+          tracks.push(...parseTrackFile(file.name, text));
         }
-        mapController.mergeFogMap(trackFilesToFogMap(trackFiles));
+        mapController.mergeFogMap(tracksToFogMap(tracks));
         done = true;
       } catch (error) {
         console.log(error);
         msgboxShow("error", "error-invalid-format");
         return;
       }
-    } else if (mapController.fogMap !== FogMap.empty) {
-      // we need this because we do not support overriding in `mapController.addFoGFile`
-      msgboxShow("error", "error-already-imported");
-      return;
-    } else if (files.every((file) => getFileExtension(file.name) === "")) {
-      const tileFiles = await Promise.all(
-        files.map(async (file) => {
-          const data = await readFileAsync(file);
-          return [file.name, data] as [string, ArrayBuffer];
-        })
-      );
-      const map = FogMap.createFromFiles(tileFiles);
-      mapController.replaceFogMap(map);
-      done = true;
-    } else {
-      if (files.length === 1 && getFileExtension(files[0].name) === "zip") {
+    } else if (isTileFiles || isZip || isFwss) {
+      if (mapController.fogMap !== FogMap.empty) {
+        // we need this because we do not support overriding in `mapController.addFoGFile`
+        msgboxShow("error", "error-already-imported");
+        return;
+      }
+      if (isTileFiles) {
+        const tileFiles = await Promise.all(
+          files.map(async (file) => {
+            const data = await readFileAsync(file);
+            return [file.name, data] as [string, ArrayBuffer];
+          })
+        );
+        const map = FogMap.createFromFiles(tileFiles);
+        mapController.replaceFogMap(map);
+        done = true;
+      } else if (isZip) {
         const data = await readFileAsync(files[0]);
         if (data instanceof ArrayBuffer) {
           const map = await importFowSyncZip(data);
           mapController.replaceFogMap(map);
         }
         done = true;
-      } else if (
-        files.length === 1 &&
-        getFileExtension(files[0].name) === "fwss"
-      ) {
+      } else if (isFwss) {
         const data = await readFileAsync(files[0]);
         if (data instanceof ArrayBuffer) {
           const map = await importFwss(data);

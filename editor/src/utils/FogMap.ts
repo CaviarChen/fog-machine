@@ -1,8 +1,10 @@
 import { Bbox } from "./CommonTypes";
+import { DEBUG } from "./Debug";
 import {
   BITMAP_WIDTH,
   BITMAP_WIDTH_OFFSET,
   makeKeyXY,
+  MAP_WIDTH,
   Tile,
   TILE_WIDTH,
   TILE_WIDTH_OFFSET,
@@ -21,6 +23,7 @@ export {
 } from "./FowTile";
 
 const ALL_OFFSET = TILE_WIDTH_OFFSET + BITMAP_WIDTH_OFFSET;
+const MAX_GLOBAL_XY = MAP_WIDTH * TILE_WIDTH * BITMAP_WIDTH - 1;
 
 export class FogMap {
   readonly tiles: { [key: XYKey]: Tile };
@@ -57,48 +60,46 @@ export class FogMap {
     return new FogMap(mutableTiles);
   }
 
-  static merge(maps: readonly FogMap[]): FogMap {
-    if (maps.length === 0) {
-      return FogMap.empty;
+  merge(other: FogMap): FogMap {
+    if (other === this || other === FogMap.empty) {
+      return this;
+    }
+    if (this === FogMap.empty) {
+      return other;
     }
 
     let mutableTiles: { [key: XYKey]: Tile } | null = null;
-    maps.forEach((map) => {
-      Object.entries(map.tiles).forEach(([key, tile]) => {
-        const currentTile = mutableTiles
-          ? mutableTiles[key]
-          : maps[0].tiles[key];
-        if (!currentTile) {
-          if (!mutableTiles) {
-            mutableTiles = { ...maps[0].tiles };
-          }
-          mutableTiles[key] = tile;
-        } else if (currentTile !== tile) {
-          const mergedTile = currentTile.merge(tile);
-          if (mergedTile !== currentTile) {
-            if (!mutableTiles) {
-              mutableTiles = { ...maps[0].tiles };
-            }
-            mutableTiles[key] = mergedTile;
-          }
+    Object.entries(other.tiles).forEach(([key, tile]) => {
+      const currentTile = this.tiles[key];
+      const mergedTile = currentTile ? currentTile.merge(tile) : tile;
+      if (mergedTile !== currentTile) {
+        if (!mutableTiles) {
+          mutableTiles = { ...this.tiles };
         }
-      });
+        mutableTiles[key] = mergedTile;
+      }
     });
 
     if (!mutableTiles) {
-      return maps[0];
+      return this;
     }
 
     return new FogMap(mutableTiles);
   }
 
   static LngLatToGlobalXY(lng: number, lat: number): number[] {
-    const x = ((lng + 180) / 360) * 512;
+    const x = ((lng + 180) / 360) * MAP_WIDTH;
     const y =
-      ((Math.PI - Math.asinh(Math.tan((lat / 180) * Math.PI))) * 512) /
+      ((Math.PI - Math.asinh(Math.tan((lat / 180) * Math.PI))) * MAP_WIDTH) /
       (2 * Math.PI);
-    const xg = Math.floor(x * TILE_WIDTH * BITMAP_WIDTH);
-    const yg = Math.floor(y * TILE_WIDTH * BITMAP_WIDTH);
+    const xg = Math.min(
+      MAX_GLOBAL_XY,
+      Math.max(0, Math.floor(x * TILE_WIDTH * BITMAP_WIDTH))
+    );
+    const yg = Math.min(
+      MAX_GLOBAL_XY,
+      Math.max(0, Math.floor(y * TILE_WIDTH * BITMAP_WIDTH))
+    );
     return [xg, yg];
   }
 
@@ -108,7 +109,9 @@ export class FogMap {
     endLng: number,
     endLat: number
   ): FogMap {
-    console.log(`[${startLng},${startLat}] to [${endLng},${endLat}]`);
+    if (DEBUG) {
+      console.log(`[${startLng},${startLat}] to [${endLng},${endLat}]`);
+    }
     const [x0, y0] = FogMap.LngLatToGlobalXY(startLng, startLat);
     const [x1, y1] = FogMap.LngLatToGlobalXY(endLng, endLat);
 
@@ -146,7 +149,9 @@ export class FogMap {
           tile = Tile.createEmptyTile(tileX, tileY);
         }
         if (tile) {
-          console.log(`tile draw: tileX: ${tileX}, tileY: ${tileY}`);
+          if (DEBUG) {
+            console.log(`tile draw: tileX: ${tileX}, tileY: ${tileY}`);
+          }
           let newTile;
           [newTile, x, y, px] = tile.addLine(
             x - (tileX << ALL_OFFSET),
@@ -195,7 +200,9 @@ export class FogMap {
           tile = Tile.createEmptyTile(tileX, tileY);
         }
         if (tile) {
-          console.log(`tile draw: tileX: ${tileX}, tileY: ${tileY}`);
+          if (DEBUG) {
+            console.log(`tile draw: tileX: ${tileX}, tileY: ${tileY}`);
+          }
           let newTile;
           [newTile, x, y, py] = tile.addLine(
             x - (tileX << ALL_OFFSET),

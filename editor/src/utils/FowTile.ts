@@ -1,6 +1,7 @@
 import pako from "pako";
 import { Md5 } from "ts-md5";
 import { Bbox } from "./CommonTypes";
+import { DEBUG } from "./Debug";
 
 const FILENAME_MASK1 = "olhwjsktri";
 const FILENAME_MASK2 = "eizxdwknmo";
@@ -221,9 +222,11 @@ export class Tile {
           block = Block.create(blockX, blockY, null);
         }
         if (block) {
-          console.log(
-            `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
-          );
+          if (DEBUG) {
+            console.log(
+              `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
+            );
+          }
           let newBlock;
           [newBlock, x, y, p] = block.addLine(
             x - (blockX << BITMAP_WIDTH_OFFSET),
@@ -269,9 +272,11 @@ export class Tile {
           block = Block.create(blockX, blockY, null);
         }
         if (block) {
-          console.log(
-            `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
-          );
+          if (DEBUG) {
+            console.log(
+              `block draw: blockx: ${blockX}, blocky: ${blockY} x: ${x}, y: ${y}`
+            );
+          }
           let newBlock;
           [newBlock, x, y, p] = block.addLine(
             x - (blockX << BITMAP_WIDTH_OFFSET),
@@ -305,7 +310,9 @@ export class Tile {
       if (Object.entries(mutableBlocks).length === 0) {
         return [null, x, y, p];
       } else {
-        console.log("return updated tile");
+        if (DEBUG) {
+          console.log("return updated tile");
+        }
         Object.freeze(mutableBlocks);
         return [
           new Tile(this.filename, this.id, this.x, this.y, mutableBlocks),
@@ -520,7 +527,9 @@ export class Block {
     quadrants13: boolean
   ): [Block, number, number, number] {
     const mutableBitmap = new Uint8Array(this.bitmap);
-    console.log(`subblock draw: x:${x}, y:${y}, e:${e}`);
+    if (DEBUG) {
+      console.log(`subblock draw: x:${x}, y:${y}, e:${e}`);
+    }
     // Draw the first pixel
     Block.setPoint(mutableBitmap, x, y, true);
     if (xaxis) {

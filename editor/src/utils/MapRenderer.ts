@@ -1,9 +1,9 @@
 import { Bbox } from "./CommonTypes";
+import { DEBUG } from "./Debug";
 import * as FogMap from "./FogMap";
 import mapboxgl from "mapbox-gl";
 import { LRUCache } from "lru-cache";
 
-const DEBUG = false;
 const FOW_TILE_ZOOM = 9;
 const FOW_BLOCK_ZOOM = FOW_TILE_ZOOM + FogMap.TILE_WIDTH_OFFSET;
 export const CANVAS_SIZE_OFFSET = 9;
